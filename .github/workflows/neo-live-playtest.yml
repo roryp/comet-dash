@@ -1,0 +1,63 @@
+name: Comet Dash live browser smoke test
+on:
+  push:
+    branches: [neo/game-over-polish]
+    paths:
+      - .github/workflows/neo-live-playtest.yml
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Live desktop and mobile tests
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import json
+          url = 'https://comet-dash.rorypreddy.chatgpt.site'
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              for name, viewport, touch in [('desktop', {'width':1280,'height':720},False),('mobile',{'width':390,'height':844},True)]:
+                  context = browser.new_context(viewport=viewport, is_mobile=touch, has_touch=touch, device_scale_factor=1)
+                  # Fix randomness only within this test browser to make the collision repeatable.
+                  context.add_init_script("Math.random = () => 0.5")
+                  page = context.new_page()
+                  errors=[]
+                  page.on('pageerror', lambda error: errors.append(str(error)))
+                  page.on('console', lambda msg: errors.append(msg.text) if msg.type=='error' else None)
+                  response=page.goto(url,wait_until='load')
+                  assert response and response.status==200
+                  page.wait_for_function("window.CometDash && CometDash.state === 'title'")
+                  assert 'panelWidth' in page.content(), 'deployed fix missing'
+                  box=page.locator('canvas').bounding_box()
+                  x=box['x']+box['width']/2
+                  def button(y):
+                      if touch: page.touchscreen.tap(x,box['y']+box['height']*y/800)
+                      else: page.keyboard.press('Enter')
+                  button(600)
+                  page.wait_for_function("CometDash.state === 'playing'")
+                  page.wait_for_function("CometDash.state === 'over'",timeout=20000)
+                  page.screenshot(path=name+'-game-over.png')
+                  best=page.evaluate("CometDash.highScore")
+                  assert best>0
+                  button(500)
+                  page.wait_for_function("CometDash.state === 'playing'")
+                  page.reload()
+                  page.wait_for_function("window.CometDash && CometDash.state === 'title'")
+                  assert page.evaluate("CometDash.highScore")==best
+                  assert not errors,errors
+                  print(name,'PASS: 200, play, collision, game-over panel, restart, high-score persistence, zero console errors')
+                  context.close()
+              browser.close()
+          PY
+      - name: Save game-over screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: comet-dash-live-screenshots
+          path: '*-game-over.png'
