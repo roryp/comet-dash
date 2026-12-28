@@ -280,6 +280,13 @@
     ctx.globalAlpha = 1;
     stars.forEach(drawStar);
     comets.forEach(drawComet);
+    // Keep the HUD and menus anchored while the world shakes.
+    ctx.restore();
+    ctx.save();
+    if (flash > 0) {
+      ctx.fillStyle = "rgba(255,120,90," + flash * 0.5 + ")";
+      ctx.fillRect(0, 0, W, H);
+    }
 
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     if (state === "playing") {
@@ -302,7 +309,12 @@
       ctx.fillStyle = "#7f8cc4"; ctx.font = "17px system-ui, sans-serif";
       ctx.fillText("Drag to fly  ·  Arrow keys / WASD", W / 2, 680);
     } else if (state === "over") {
-      ctx.fillStyle = "rgba(3,5,18,0.55)"; ctx.fillRect(-20, -20, W + 40, H + 40);
+      ctx.fillStyle = "rgba(3,5,18,0.80)"; ctx.fillRect(0, 0, W, H);
+      var panelWidth = Math.min(W - 32, 440);
+      ctx.fillStyle = "#0b1030";
+      roundRect((W - panelWidth) / 2, 165, panelWidth, 450, 24);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(94,240,255,0.32)"; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.fillStyle = "#ff7a6b"; ctx.font = "bold " + Math.min(58, Math.floor(W / 7.6)) + "px system-ui, sans-serif";
       ctx.fillText("GAME OVER", W / 2, 220);
       ctx.fillStyle = "#ffffff"; ctx.font = "bold 44px system-ui, sans-serif";
@@ -314,7 +326,6 @@
       ctx.fillText("Tap, or press Space / Enter", W / 2, 575);
     }
     ctx.restore();
-    if (flash > 0) { ctx.fillStyle = "rgba(255,120,90," + flash * 0.5 + ")"; ctx.fillRect(0, 0, W, H); }
   }
 
   var last = performance.now();
